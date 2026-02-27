@@ -4,7 +4,7 @@ import { requireAuth, requireRole, getAllowedBranchIds } from "@/lib/middleware"
 import { prisma } from "@/lib/prisma";
 
 const CreateDebtSchema = z.object({
-  customerId: z.string(),
+  customerName: z.string().min(1, "Customer name is required"),
   branchId: z.string(),
   totalAmount: z.number().positive(),
   description: z.string().optional(),
@@ -12,7 +12,7 @@ const CreateDebtSchema = z.object({
 
 const QuerySchema = z.object({
   branchId: z.string().optional(),
-  customerId: z.string().optional(),
+  customerName: z.string().optional(),
   status: z.enum(["pending", "paid"]).optional(),
 });
 
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(req.url);
     const parsed = QuerySchema.safeParse({
       branchId: searchParams.get("branchId") || undefined,
-      customerId: searchParams.get("customerId") || undefined,
+      customerName: searchParams.get("customerName") || undefined,
       status: searchParams.get("status") || undefined,
     });
     const filters = parsed.success ? parsed.data : {};
@@ -32,13 +32,14 @@ export async function GET(request: NextRequest) {
     if (filters.branchId && allowed.includes(filters.branchId)) {
       where.branchId = filters.branchId;
     }
-    if (filters.customerId) where.customerId = filters.customerId;
+    if (filters.customerName) {
+      where.customerName = { contains: filters.customerName, mode: "insensitive" };
+    }
     if (filters.status) where.status = filters.status;
 
     const debts = await prisma.debt.findMany({
       where,
       include: {
-        customer: true,
         branch: { select: { id: true, name: true } },
         payments: {
           orderBy: { paidAt: "desc" },
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    const { customerId, branchId } = parsed.data;
+    const { customerName, branchId } = parsed.data;
 
     const branches = await prisma.branch.findMany();
     const allowed = getAllowedBranchIds(user, branches);
@@ -69,20 +70,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const customer = await prisma.customer.findFirst({
-      where: { id: customerId, branchId },
-    });
-    if (!customer) {
-      return NextResponse.json({ error: "Customer not found in this branch" }, { status: 404 });
-    }
-
     const debt = await prisma.debt.create({
       data: {
         ...parsed.data,
-        totalAmount: parsed.data.totalAmount,
       },
       include: {
-        customer: true,
         branch: { select: { name: true } },
       },
     });

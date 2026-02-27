@@ -304,6 +304,7 @@ export default function InventoryPage() {
                                         <tr>
                                             <th className="px-6 py-4 font-medium">Branch</th>
                                             <th className="px-6 py-4 font-medium">Item Name</th>
+                                            <th className="px-6 py-4 font-medium">Description</th>
                                             <th className="px-6 py-4 font-medium">Price</th>
                                             <th className="px-6 py-4 font-medium">Available Quantity</th>
                                             <th className="px-6 py-4 font-medium text-right">Actions</th>
@@ -311,7 +312,7 @@ export default function InventoryPage() {
                                     </thead>
                                     <tbody className="divide-y divide-gray-100">
                                         {inventory.length === 0 ? (
-                                            <tr><td colSpan={5} className="px-6 py-8 text-center text-gray-500">No inventory found.</td></tr>
+                                            <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-500">No inventory found.</td></tr>
                                         ) : (
                                             filteredInventory.map((item) => {
                                                 const qty = Number(item.quantity);
@@ -329,10 +330,14 @@ export default function InventoryPage() {
                                                                 <span className="font-medium text-gray-900">{item.itemName}</span>
                                                                 <span className="ml-1.5 text-gray-400 capitalize text-xs">({item.unit})</span>
                                                             </div>
-                                                            {item.description && (
-                                                                <span className="inline-flex items-center rounded-md bg-purple-50 px-2 py-0.5 mt-1 text-xs font-medium text-purple-700 ring-1 ring-inset ring-purple-700/10">
+                                                        </td>
+                                                        <td className="px-6 py-4">
+                                                            {item.description ? (
+                                                                <span className="inline-flex items-center rounded-md bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700 ring-1 ring-inset ring-purple-700/10 whitespace-nowrap">
                                                                     {item.description}
                                                                 </span>
+                                                            ) : (
+                                                                <span className="text-gray-400 text-sm italic">-</span>
                                                             )}
                                                         </td>
                                                         <td className="px-6 py-4 font-medium">{formatCurrency(item.price)}</td>

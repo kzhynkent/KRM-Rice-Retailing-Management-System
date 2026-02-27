@@ -40,16 +40,20 @@ export async function GET(request: NextRequest) {
       if (filters.to) (where.createdAt as Record<string, Date>).lte = new Date(filters.to);
     }
 
-    const sales = await prisma.sale.findMany({
+    const transactions = await prisma.transaction.findMany({
       where,
       include: {
         branch: { select: { id: true, name: true } },
-        inventory: true,
         soldBy: { select: { id: true, fullName: true } },
+        items: {
+          include: {
+            inventory: true
+          }
+        }
       },
       orderBy: { createdAt: "desc" },
     });
-    return NextResponse.json(sales);
+    return NextResponse.json(transactions);
   });
 }
 
@@ -88,23 +92,32 @@ export async function POST(request: NextRequest) {
     }
 
     const operations = [];
+
+    const totalAmount = items.reduce((sum: number, item: any) => sum + item.amount, 0);
+
+    operations.push(
+      prisma.transaction.create({
+        data: {
+          branchId,
+          soldById: user.sub,
+          totalAmount,
+          items: {
+            create: items.map((item: any) => ({
+              inventoryId: item.inventoryId,
+              quantity: item.quantity,
+              amount: item.amount,
+            }))
+          }
+        },
+        include: {
+          branch: { select: { name: true } },
+          soldBy: { select: { fullName: true } },
+          items: { include: { inventory: true } }
+        }
+      })
+    );
+
     for (const item of items) {
-      operations.push(
-        prisma.sale.create({
-          data: {
-            branchId,
-            inventoryId: item.inventoryId,
-            quantity: item.quantity,
-            amount: item.amount,
-            soldById: user.sub,
-          },
-          include: {
-            branch: { select: { name: true } },
-            inventory: true,
-            soldBy: { select: { fullName: true } },
-          },
-        })
-      );
       operations.push(
         prisma.inventory.update({
           where: { id: item.inventoryId },
@@ -114,8 +127,7 @@ export async function POST(request: NextRequest) {
     }
 
     const results = await prisma.$transaction(operations);
-    // Return only the created sales (even indexed items in the transaction results array)
-    const sales = results.filter((_, idx) => idx % 2 === 0);
-    return NextResponse.json(sales);
+    // The first query in the array is the created Transaction
+    return NextResponse.json([results[0]]);
   })(request);
 }

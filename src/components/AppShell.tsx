@@ -8,7 +8,6 @@ const navItems = [
   { href: "/", label: "Dashboard" },
   { href: "/inventory", label: "Inventory" },
   { href: "/sales", label: "Sales" },
-  { href: "/customers", label: "Customers" },
   { href: "/debts", label: "Debts (Utang)", roles: ["owner"] },
   { href: "/branches", label: "Branches", roles: ["owner"] },
   { href: "/users", label: "Users", roles: ["owner"] },

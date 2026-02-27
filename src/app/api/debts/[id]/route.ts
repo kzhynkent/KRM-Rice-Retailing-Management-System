@@ -17,7 +17,6 @@ export async function GET(
     const debt = await prisma.debt.findUnique({
       where: { id },
       include: {
-        customer: true,
         branch: { select: { id: true, name: true } },
         payments: {
           orderBy: { paidAt: "desc" },
@@ -69,7 +68,6 @@ export async function PATCH(
       where: { id },
       data: parsed.data,
       include: {
-        customer: true,
         branch: { select: { name: true } },
         payments: true,
       },

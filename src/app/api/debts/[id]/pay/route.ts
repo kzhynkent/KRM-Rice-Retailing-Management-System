@@ -26,7 +26,7 @@ export async function POST(
 
     const debt = await prisma.debt.findUnique({
       where: { id },
-      include: { customer: true, payments: true },
+      include: { payments: true },
     });
     if (!debt) {
       return NextResponse.json({ error: "Debt not found" }, { status: 404 });
@@ -66,7 +66,6 @@ export async function POST(
         where: { id },
         data: { status: isFullyPaid ? "paid" : "pending" },
         include: {
-          customer: true,
           branch: { select: { name: true } },
           payments: {
             orderBy: { paidAt: "desc" },

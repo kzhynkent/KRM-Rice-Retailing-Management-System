@@ -12,20 +12,20 @@ export async function GET(request: NextRequest) {
     weekAgo.setDate(weekAgo.getDate() - 7);
 
     const [salesToday, salesWeek, lowStock, pendingDebts] = await Promise.all([
-      prisma.sale.aggregate({
+      prisma.transaction.aggregate({
         where: {
           branchId: { in: allowed },
           createdAt: { gte: today },
         },
-        _sum: { amount: true },
+        _sum: { totalAmount: true },
         _count: true,
       }),
-      prisma.sale.aggregate({
+      prisma.transaction.aggregate({
         where: {
           branchId: { in: allowed },
           createdAt: { gte: weekAgo },
         },
-        _sum: { amount: true },
+        _sum: { totalAmount: true },
         _count: true,
       }),
       prisma.inventory.findMany({
@@ -61,11 +61,11 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       salesToday: {
-        amount: Number(salesToday._sum.amount ?? 0),
+        amount: Number(salesToday._sum.totalAmount ?? 0),
         count: salesToday._count,
       },
       salesWeek: {
-        amount: Number(salesWeek._sum.amount ?? 0),
+        amount: Number(salesWeek._sum.totalAmount ?? 0),
         count: salesWeek._count,
       },
       lowStock: lowStockFiltered,

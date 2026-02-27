@@ -20,14 +20,9 @@ interface Debt {
   description: string | null;
   status: string;
   createdAt: string;
-  customer: { id: string; name: string; contact: string | null };
+  customerName: string;
   branch: { id: string; name: string };
   payments: DebtPayment[];
-}
-
-interface Customer {
-  id: string;
-  name: string;
 }
 
 interface Branch {
@@ -45,51 +40,50 @@ function formatDate(s: string) {
 
 function DebtsContent() {
   const searchParams = useSearchParams();
-  const customerIdParam = searchParams.get("customerId") || "";
+  const customerNameParam = searchParams.get("customerName") || "";
   const [debts, setDebts] = useState<Debt[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [showPay, setShowPay] = useState<Debt | null>(null);
   const [form, setForm] = useState({
     branchId: "",
-    customerId: "",
+    customerName: "",
     totalAmount: "",
     description: "",
   });
   const [payAmount, setPayAmount] = useState("");
   const [payNotes, setPayNotes] = useState("");
+  const [viewHistory, setViewHistory] = useState<Debt | null>(null);
   const [error, setError] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [customerFilter, setCustomerFilter] = useState(customerIdParam);
+  const [customerFilter, setCustomerFilter] = useState(customerNameParam);
 
   useEffect(() => {
-    setCustomerFilter(customerIdParam);
-  }, [customerIdParam]);
+    setCustomerFilter(customerNameParam);
+  }, [customerNameParam]);
 
   useEffect(() => {
     Promise.all([
       api<Debt[]>("/api/debts"),
-      api<{ id: string; name: string }[]>("/api/customers"),
       api<Branch[]>("/api/branches"),
     ])
-      .then(([d, c, b]) => {
+      .then(([d, b]) => {
         setDebts(d);
-        setCustomers(c);
         setBranches(b);
         if (b.length && !form.branchId) setForm((f) => ({ ...f, branchId: b[0].id }));
-        if (c.length && !form.customerId) setForm((f) => ({ ...f, customerId: c[0].id }));
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [form.branchId, form.customerId]);
+  }, [form.branchId]);
+
+  const uniqueCustomerNames = Array.from(new Set(debts.map(d => d.customerName))).sort();
 
   const filtered = debts.filter((d) => {
     if (branchFilter && d.branch.id !== branchFilter) return false;
     if (statusFilter && d.status !== statusFilter) return false;
-    if (customerFilter && d.customer.id !== customerFilter) return false;
+    if (customerFilter && d.customerName !== customerFilter) return false;
     return true;
   });
 
@@ -108,7 +102,7 @@ function DebtsContent() {
         method: "POST",
         body: JSON.stringify({
           branchId: form.branchId,
-          customerId: form.customerId,
+          customerName: form.customerName,
           totalAmount: amt,
           description: form.description || undefined,
         }),
@@ -176,9 +170,9 @@ function DebtsContent() {
                 className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
               >
                 <option value="">All Customers</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
+                {uniqueCustomerNames.map((name, idx) => (
+                  <option key={idx} value={name}>
+                    {name}
                   </option>
                 ))}
               </select>
@@ -220,19 +214,15 @@ function DebtsContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Customer</label>
-                  <select
-                    value={form.customerId}
-                    onChange={(e) => setForm((f) => ({ ...f, customerId: e.target.value }))}
+                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Customer Name</label>
+                  <input
+                    type="text"
+                    value={form.customerName}
+                    onChange={(e) => setForm((f) => ({ ...f, customerName: e.target.value }))}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                    placeholder="e.g. John Doe"
                     required
-                  >
-                    {customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-gray-700">Total Amount (₱)</label>
@@ -280,7 +270,7 @@ function DebtsContent() {
                 <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 ring-1 ring-inset ring-red-600/10">{error}</div>
               )}
               <p className="mb-4 text-sm text-gray-600">
-                Payment for <strong className="font-medium text-gray-900">{showPay.customer.name}</strong> <br />
+                Payment for <strong className="font-medium text-gray-900">{showPay.customerName}</strong> <br />
                 <span className="text-gray-500">Remaining Balance: <span className="font-medium text-red-600">{formatCurrency(remaining(showPay))}</span></span>
               </p>
               <div className="flex flex-col sm:flex-row gap-3 items-center">
@@ -351,8 +341,12 @@ function DebtsContent() {
                       const rem = remaining(d);
                       const isPending = d.status === "pending";
                       return (
-                        <tr key={d.id} className="hover:bg-gray-50/50 transition-colors">
-                          <td className="px-6 py-4 font-medium text-gray-900">{d.customer.name}</td>
+                        <tr
+                          key={d.id}
+                          className="hover:bg-gray-50/50 transition-colors cursor-pointer"
+                          onClick={() => setViewHistory(d)}
+                        >
+                          <td className="px-6 py-4 font-medium text-gray-900">{d.customerName}</td>
                           <td className="px-6 py-4">{d.branch.name}</td>
                           <td className="px-6 py-4">{formatCurrency(Number(d.totalAmount))}</td>
                           <td className={`px-6 py-4 text-right font-medium ${isPending ? 'text-red-600' : 'text-gray-900'}`}>
@@ -372,7 +366,10 @@ function DebtsContent() {
                           <td className="px-6 py-4 text-right">
                             {d.status === "pending" && (
                               <button
-                                onClick={() => setShowPay(d)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setShowPay(d);
+                                }}
                                 className="text-sm font-medium text-green-600 hover:text-green-800 transition-colors"
                               >
                                 Record Payment
@@ -396,6 +393,82 @@ function DebtsContent() {
                     )}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {/* Payment History Modal */}
+          {viewHistory && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4 sm:p-6 overflow-y-auto">
+              <div className="w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl relative my-8">
+                <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-gray-900">Payment History</h2>
+                    <p className="text-sm text-gray-500 mt-1">For {viewHistory.customerName} &bull; Total Debt: {formatCurrency(Number(viewHistory.totalAmount))}</p>
+                  </div>
+                  <button
+                    onClick={() => setViewHistory(null)}
+                    className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+                  >
+                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div className="p-6">
+                  {viewHistory.payments.length === 0 ? (
+                    <div className="text-center py-8 text-gray-500">
+                      No payments have been recorded for this debt yet.
+                    </div>
+                  ) : (
+                    <div className="flow-root">
+                      <ul role="list" className="-mb-8">
+                        {viewHistory.payments.map((payment, paymentIdx) => (
+                          <li key={payment.id}>
+                            <div className="relative pb-8">
+                              {paymentIdx !== viewHistory.payments.length - 1 ? (
+                                <span className="absolute left-4 top-4 -ml-px h-full w-0.5 bg-gray-200" aria-hidden="true" />
+                              ) : null}
+                              <div className="relative flex space-x-3">
+                                <div>
+                                  <span className="h-8 w-8 rounded-full bg-green-100 flex items-center justify-center ring-8 ring-white">
+                                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                  </span>
+                                </div>
+                                <div className="flex min-w-0 flex-1 justify-between space-x-4 pt-1.5">
+                                  <div>
+                                    <p className="text-sm font-medium text-gray-900">
+                                      {formatCurrency(Number(payment.amount))}
+                                    </p>
+                                    <p className="mt-0.5 text-xs text-gray-500">
+                                      Collected by <span className="font-medium text-gray-900">{payment.createdBy?.fullName || "Unknown"}</span>
+                                    </p>
+                                    {payment.notes && (
+                                      <p className="mt-1 text-sm text-gray-600 bg-gray-50 p-2 rounded-md border border-gray-100">
+                                        Note: {payment.notes}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <div className="whitespace-nowrap text-right text-xs text-gray-500">
+                                    {formatDate(payment.paidAt)}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t border-gray-100 px-6 py-4 flex justify-between items-center bg-gray-50 rounded-b-2xl">
+                  <span className="text-sm font-medium text-gray-500">Remaining Balance:</span>
+                  <span className="text-lg font-bold text-gray-900">{formatCurrency(remaining(viewHistory))}</span>
+                </div>
               </div>
             </div>
           )}

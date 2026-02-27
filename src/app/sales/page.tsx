@@ -5,14 +5,20 @@ import { AppShell } from "@/components/AppShell";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { api } from "@/lib/api";
 
-interface Sale {
+interface SaleItem {
   id: string;
   quantity: number | string;
   amount: number | string;
+  inventory: { itemName: string; unit: string; description: string | null };
+}
+
+interface Transaction {
+  id: string;
+  totalAmount: number | string;
   createdAt: string;
   branch: { id: string; name: string };
-  inventory: { itemName: string; unit: string };
-  soldBy: { fullName: string };
+  soldBy: { id: string; fullName: string };
+  items: SaleItem[];
 }
 
 interface Branch {
@@ -52,7 +58,7 @@ function formatDate(s: string) {
 }
 
 export default function SalesPage() {
-  const [sales, setSales] = useState<Sale[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);   // standard inventory for view
   const [posInventory, setPosInventory] = useState<InventoryItem[]>([]); // cross-branch inventory for POS
@@ -67,20 +73,24 @@ export default function SalesPage() {
   const [currentItemId, setCurrentItemId] = useState("");
   const [sacksInput, setSacksInput] = useState("");
   const [kilosInput, setKilosInput] = useState("");
-  const [customAmount, setCustomAmount] = useState("");
+  const [pricePerSack, setPricePerSack] = useState("");
+  const [pricePerKilo, setPricePerKilo] = useState("");
 
   const [error, setError] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
 
+  // Transaction Details Modal State
+  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
+
   useEffect(() => {
     Promise.all([
-      api<Sale[]>("/api/sales"),
+      api<Transaction[]>("/api/sales"),
       api<Branch[]>("/api/branches"),
       api<InventoryItem[]>("/api/inventory"),
       api<InventoryItem[]>("/api/inventory?forPos=true"),
     ])
-      .then(([s, b, inv, pInv]) => {
-        setSales(s);
+      .then(([txn, b, inv, pInv]) => {
+        setTransactions(txn);
         setBranches(b);
         setInventory(inv);
         setPosInventory(pInv);
@@ -90,9 +100,9 @@ export default function SalesPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const filteredSales = branchFilter
-    ? sales.filter((s) => s.branch.id === branchFilter)
-    : sales;
+  const filteredTransactions = branchFilter
+    ? transactions.filter((t) => t.branch.id === branchFilter)
+    : transactions;
 
   // POS Inventory can come from any branch now
   const selectedInventoryItem = currentItemId
@@ -103,23 +113,26 @@ export default function SalesPage() {
   const sacksNum = parseFloat(sacksInput) || 0;
   const kilosNum = parseFloat(kilosInput) || 0;
   let computedQty = 0;
-  let suggestedAmount = 0;
-
   if (selectedInventoryItem) {
     if (selectedInventoryItem.unit.toLowerCase() === 'sack' || selectedInventoryItem.unit.toLowerCase() === 'sacks') {
       computedQty = sacksNum + (kilosNum / 50);
     } else {
       computedQty = (sacksNum * 50) + kilosNum;
     }
-    suggestedAmount = computedQty * Number(selectedInventoryItem.price);
   }
 
-  // Add item to cart
   const handleAddToCart = () => {
     if (!selectedInventoryItem || computedQty <= 0) return;
 
-    const amtNum = customAmount !== "" ? parseFloat(customAmount) : suggestedAmount;
-    if (isNaN(amtNum) || amtNum <= 0) return;
+    const pricePerSackNum = parseFloat(pricePerSack) || 0;
+    const pricePerKiloNum = parseFloat(pricePerKilo) || 0;
+
+    // Validate that at least the inputted quantities have corresponding prices
+    if (sacksNum > 0 && pricePerSackNum <= 0) return;
+    if (kilosNum > 0 && pricePerKiloNum <= 0) return;
+
+    const finalAmount = (sacksNum * pricePerSackNum) + (kilosNum * pricePerKiloNum);
+    if (finalAmount <= 0) return;
 
     // Find the branch name this item belongs to
     const sourceBranch = branches.find(b => b.id === selectedInventoryItem.branchId);
@@ -129,11 +142,11 @@ export default function SalesPage() {
       itemName: selectedInventoryItem.itemName,
       description: selectedInventoryItem.description,
       unit: selectedInventoryItem.unit,
-      price: Number(selectedInventoryItem.price),
+      price: 0, // dynamic based on two inputs now
       sacks: sacksNum,
       kilos: kilosNum,
       calculatedQty: computedQty,
-      amount: amtNum,
+      amount: finalAmount,
       sourceBranchName: sourceBranch?.name || "Unknown Branch"
     };
 
@@ -142,7 +155,8 @@ export default function SalesPage() {
     setCurrentItemId("");
     setSacksInput("");
     setKilosInput("");
-    setCustomAmount("");
+    setPricePerSack("");
+    setPricePerKilo("");
   };
 
   const removeFromCart = (index: number) => {
@@ -168,11 +182,11 @@ export default function SalesPage() {
 
       // Refresh Data
       const [list, updatedInv, updatedPosInv] = await Promise.all([
-        api<Sale[]>("/api/sales"),
+        api<Transaction[]>("/api/sales"),
         api<InventoryItem[]>("/api/inventory"),
         api<InventoryItem[]>("/api/inventory?forPos=true"),
       ]);
-      setSales(list);
+      setTransactions(list);
       setInventory(updatedInv);
       setPosInventory(updatedPosInv);
 
@@ -228,33 +242,35 @@ export default function SalesPage() {
                     <tr>
                       <th className="px-6 py-4 font-medium">Date</th>
                       <th className="px-6 py-4 font-medium">Branch</th>
-                      <th className="px-6 py-4 font-medium">Product</th>
-                      <th className="px-6 py-4 font-medium text-right">Qty</th>
-                      <th className="px-6 py-4 font-medium text-right">Amount</th>
                       <th className="px-6 py-4 font-medium">Sold By</th>
+                      <th className="px-6 py-4 font-medium text-center">Total Items</th>
+                      <th className="px-6 py-4 font-medium text-right">Total Amount</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {filteredSales.map((s) => (
-                      <tr key={s.id} className="hover:bg-gray-50/50 transition-colors">
-                        <td className="px-6 py-4 whitespace-nowrap text-gray-500">{formatDate(s.createdAt)}</td>
-                        <td className="px-6 py-4 font-medium text-gray-900">{s.branch?.name}</td>
-                        <td className="px-6 py-4">{s.inventory?.itemName}</td>
-                        <td className="px-6 py-4 text-right">
-                          <span className="inline-flex items-center rounded-md bg-gray-50 px-2 py-1 text-xs font-semibold text-gray-600 ring-1 ring-inset ring-gray-500/10">
-                            {String(s.quantity)} {s.inventory?.unit}
+                    {filteredTransactions.map((t) => (
+                      <tr
+                        key={t.id}
+                        onClick={() => setSelectedTransaction(t)}
+                        className="hover:bg-gray-50/50 transition-colors cursor-pointer group"
+                      >
+                        <td className="px-6 py-4 whitespace-nowrap text-gray-500">{formatDate(t.createdAt)}</td>
+                        <td className="px-6 py-4 font-medium text-gray-900">{t.branch?.name}</td>
+                        <td className="px-6 py-4 text-gray-500">{t.soldBy?.fullName}</td>
+                        <td className="px-6 py-4 text-center">
+                          <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 ring-1 ring-inset ring-blue-700/10">
+                            {t.items?.length || 0} Items
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-right font-medium text-gray-900">
-                          {formatCurrency(Number(s.amount))}
+                        <td className="px-6 py-4 text-right font-bold text-gray-900 group-hover:text-green-600 transition-colors">
+                          {formatCurrency(Number(t.totalAmount))}
                         </td>
-                        <td className="px-6 py-4 text-gray-500">{s.soldBy?.fullName}</td>
                       </tr>
                     ))}
-                    {filteredSales.length === 0 && (
+                    {filteredTransactions.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-6 py-8 text-center text-gray-500">
-                          No sales recorded yet.
+                        <td colSpan={5} className="px-6 py-8 text-center text-gray-500">
+                          No transaction history found.
                         </td>
                       </tr>
                     )}
@@ -372,17 +388,49 @@ export default function SalesPage() {
                             <span className="text-gray-600">Calculated Quantity:</span>
                             <span className="font-semibold text-gray-900">{computedQty.toFixed(2)} {selectedInventoryItem.unit}s</span>
                           </div>
-                          <div className="flex flex-col gap-1">
-                            <label className="text-sm font-medium text-gray-700">Line Amount (₱)</label>
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={customAmount !== "" ? customAmount : (suggestedAmount > 0 ? suggestedAmount : "")}
-                              onChange={(e) => setCustomAmount(e.target.value)}
-                              placeholder="0.00"
-                              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                            />
+                          <div className="flex flex-col gap-3">
+                            <label className="text-sm font-medium text-gray-700 block border-b border-gray-200 pb-1">Selling Prices</label>
+                            <div className="flex gap-4">
+                              {sacksNum > 0 && (
+                                <div className="flex-1">
+                                  <label className="text-xs text-gray-500 mb-1 block">Price per Sack (₱)</label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={pricePerSack}
+                                    onChange={(e) => setPricePerSack(e.target.value)}
+                                    placeholder="0.00"
+                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                                    required
+                                  />
+                                </div>
+                              )}
+                              {kilosNum > 0 && (
+                                <div className="flex-1">
+                                  <label className="text-xs text-gray-500 mb-1 block">Price per Kilo (₱)</label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={pricePerKilo}
+                                    onChange={(e) => setPricePerKilo(e.target.value)}
+                                    placeholder="0.00"
+                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                                    required
+                                  />
+                                </div>
+                              )}
+                            </div>
+
+                            {(pricePerSack || pricePerKilo) && computedQty > 0 && (
+                              <p className="text-sm font-semibold text-green-700 mt-2">
+                                Line Total: {formatCurrency(
+                                  (sacksNum * (parseFloat(pricePerSack) || 0)) +
+                                  (kilosNum * (parseFloat(pricePerKilo) || 0))
+                                )}
+                              </p>
+                            )}
                           </div>
                         </div>
 
@@ -463,6 +511,63 @@ export default function SalesPage() {
                     >
                       Complete Transaction
                     </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Transaction Details Modal Overlay */}
+        {selectedTransaction && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4 sm:p-6">
+            <div className="flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+              <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50 px-6 py-4">
+                <div>
+                  <h2 className="text-xl font-bold text-gray-900">Transaction Details</h2>
+                  <p className="text-sm text-gray-500 mt-0.5">{formatDate(selectedTransaction.createdAt)} - {selectedTransaction.branch?.name}</p>
+                </div>
+                <button
+                  onClick={() => setSelectedTransaction(null)}
+                  className="rounded-full p-2 text-gray-400 hover:bg-gray-200 hover:text-gray-700 transition-colors"
+                >
+                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <div className="p-6 overflow-y-auto max-h-[60vh]">
+                <div className="space-y-4">
+                  {selectedTransaction.items?.map((item, idx) => (
+                    <div key={item.id || idx} className="flex justify-between items-start p-4 rounded-xl border border-gray-100 bg-white shadow-sm">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="font-semibold text-gray-900">{item.inventory?.itemName}</p>
+                          {item.inventory?.description && (
+                            <span className="inline-flex items-center rounded-md bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700 ring-1 ring-inset ring-purple-700/10">
+                              {item.inventory.description}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-gray-500">
+                          {String(item.quantity)} {item.inventory?.unit}(s) @ {formatCurrency(Number(item.amount) / Number(item.quantity))} each
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-gray-900">{formatCurrency(Number(item.amount))}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-6 flex justify-between items-center border-t border-gray-100 pt-4">
+                  <div>
+                    <p className="text-sm text-gray-500">Cashier / Sold By</p>
+                    <p className="font-medium text-gray-900">{selectedTransaction.soldBy?.fullName}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm text-gray-500">Total Amount</p>
+                    <p className="text-xl font-bold text-green-700">{formatCurrency(Number(selectedTransaction.totalAmount))}</p>
                   </div>
                 </div>
               </div>
