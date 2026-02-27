@@ -5,10 +5,10 @@ A secure, multi-branch rice retailing web system built with Next.js, Tailwind CS
 ## Features
 
 - **Authentication**: Self-register with owner approval, JWT + refresh tokens
-- **Branch Management**: Manage 3 branches (or more)
-- **Products & Stock**: Product catalog, stock per branch, low-stock alerts
-- **Sales**: Record sales, automatic stock deduction
-- **Customers & Debts (Utang)**: Add customers, record debts, record payments with logs
+- **Branch Management**: Manage 3 branches (or more). Staff are restricted to their assigned branch.
+- **Products & Stock**: Product catalog, stock per branch, low-stock alerts, and atomic stock transfers.
+- **Sales & POS**: Multi-item POS cart with hybrid unit pricing (Sacks & Kilos) grouped into single checkout transactions. Atomic inventory deduction upon checkout. Allowed cross-branch selection for POS sales.
+- **Customers & Debts (Utang)**: Manage customer credit. Fixed modal interfaces for adding new debts and processing payments securely (Owner access only).
 - **Dashboard**: Sales today/week, pending debts, low-stock alerts
 - **User Management**: Owner approves pending registrations, assigns role and branch
 
