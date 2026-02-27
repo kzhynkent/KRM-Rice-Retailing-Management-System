@@ -1,0 +1,157 @@
+// KRM Rice Retailing - Prisma Schema
+// Security: Use parameterized queries via Prisma - never raw SQL concatenation
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  owner
+  branch_manager
+  staff
+}
+
+enum UserStatus {
+  pending   // self-registered, awaiting approval
+  active
+  suspended
+}
+
+enum DebtStatus {
+  pending   // unpaid or partially paid
+  paid
+}
+
+model User {
+  id            String      @id @default(cuid())
+  email         String      @unique
+  passwordHash  String      @map("password_hash")
+  fullName      String      @map("full_name")
+  role          UserRole    @default(staff)
+  status        UserStatus  @default(pending)
+  branchId      String?     @map("branch_id")
+  branch        Branch?     @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+  approvedAt    DateTime?   @map("approved_at")
+  approvedById  String?     @map("approved_by_id")
+
+  refreshTokens RefreshToken[]
+  sales         Sale[]      @relation("SoldBy")
+  auditLogs     AuditLog[]
+  debtPayments  DebtPayment[]
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+}
+
+model Branch {
+  id        String   @id @default(cuid())
+  name      String
+  address   String?
+  contact   String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users       User[]
+  inventory   Inventory[]
+  sales       Sale[]
+  debts       Debt[]
+  customers   Customer[]
+}
+
+// Inventory replaces separate Product + Stock models.
+// One row = one item at one branch, with fixed unit (kilo or sack).
+model Inventory {
+  id           String   @id @default(cuid())
+  branchId     String   @map("branch_id")
+  branch       Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  itemName     String   @map("item_name")
+  description  String?
+  unit         String   // e.g., "sack", "kilo"
+  price        Decimal  @db.Decimal(12, 2)
+  quantity     Decimal  @db.Decimal(12, 2)
+  lowStockThreshold  Decimal  @default(10) @map("low_stock_threshold") @db.Decimal(12, 2)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  sales       Sale[]
+
+  @@unique([branchId, itemName, unit, description])
+}
+
+model Sale {
+  id        String   @id @default(cuid())
+  branchId  String   @map("branch_id")
+  branch    Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  inventoryId String  @map("inventory_id")
+  inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  quantity  Decimal  @db.Decimal(12, 2)
+  amount    Decimal  @db.Decimal(12, 2)
+  soldById  String   @map("sold_by_id")
+  soldBy    User     @relation("SoldBy", fields: [soldById], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at")
+}
+
+// Debt (Utang) feature
+model Customer {
+  id        String   @id @default(cuid())
+  branchId  String   @map("branch_id")
+  branch    Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  name      String
+  contact   String?
+  address   String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  debts     Debt[]
+}
+
+model Debt {
+  id          String     @id @default(cuid())
+  branchId    String     @map("branch_id")
+  branch      Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  customerId  String     @map("customer_id")
+  customer    Customer   @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  totalAmount Decimal    @map("total_amount") @db.Decimal(12, 2)
+  description String?    // e.g., "2 sacks rice"
+  status      DebtStatus @default(pending)
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  payments DebtPayment[]
+}
+
+model DebtPayment {
+  id        String   @id @default(cuid())
+  debtId    String   @map("debt_id")
+  debt      Debt     @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  amount    Decimal  @db.Decimal(12, 2)
+  paidAt    DateTime @default(now()) @map("paid_at")
+  createdById String @map("created_by_id")
+  createdBy User    @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  notes     String?
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?  @map("user_id")
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String   @map("entity_type") // e.g., "debt", "user", "sale"
+  entityId   String?  @map("entity_id")
+  details    String?  // JSON string for extra context
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+}

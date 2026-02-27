@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KRM Rice Retailing Management System
 
-## Getting Started
+A secure, multi-branch rice retailing web system built with Next.js, Tailwind CSS, and PostgreSQL.
 
-First, run the development server:
+## Features
+
+- **Authentication**: Self-register with owner approval, JWT + refresh tokens
+- **Branch Management**: Manage 3 branches (or more)
+- **Products & Stock**: Product catalog, stock per branch, low-stock alerts
+- **Sales**: Record sales, automatic stock deduction
+- **Customers & Debts (Utang)**: Add customers, record debts, record payments with logs
+- **Dashboard**: Sales today/week, pending debts, low-stock alerts
+- **User Management**: Owner approves pending registrations, assigns role and branch
+
+## Tech Stack
+
+- **Frontend**: Next.js 16, React 19, Tailwind CSS
+- **Backend**: Next.js API Routes (Node.js)
+- **Database**: PostgreSQL with Prisma ORM
+
+## Setup
+
+### 1. Install dependencies
+
+```bash
+npm install
+```
+
+### 2. Configure environment
+
+Copy `.env.example` to `.env` and set:
+
+- `DATABASE_URL` - PostgreSQL connection string (e.g. from [Neon](https://neon.tech) or [Supabase](https://supabase.com))
+- `JWT_SECRET` - A long random string for signing tokens (use `openssl rand -base64 32`)
+
+### 3. Initialize database
+
+```bash
+npm run db:push
+npm run db:seed
+```
+
+The seed creates:
+
+- Owner: `owner@krmrice.com` / `ChangeMe123!` (change after first login)
+- 3 branches (Branch 1, 2, 3)
+- Sample product (Premium Rice) with stock
+
+### 4. Run development server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy to Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Push to GitHub and connect the repo to Vercel.
+2. Add environment variables: `DATABASE_URL`, `JWT_SECRET`, `NEXT_PUBLIC_APP_URL` (your Vercel URL).
+3. Use a serverless-compatible PostgreSQL (Neon, Supabase, or Railway).
+4. Deploy. Run migrations manually: `npx prisma db push` (from local with production DATABASE_URL) or use a CI step.
 
-## Learn More
+## Security
 
-To learn more about Next.js, take a look at the following resources:
+- Passwords hashed with bcrypt (12 rounds)
+- JWT access tokens (15 min), refresh tokens (7 days)
+- RBAC: owner, branch_manager, staff
+- Branch-scoped access: staff/manager see only their branch
+- Security headers: X-Frame-Options, X-Content-Type-Options, Referrer-Policy
+- Input validation with Zod
+- Parameterized queries via Prisma (no SQL injection)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## License
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Private - KRM Rice Retailing
