@@ -188,116 +188,105 @@ function DebtsContent() {
             </div>
           </div>
 
+          {/* Add Debt Modal */}
           {showForm && (
-            <form
-              onSubmit={handleCreate}
-              className="mb-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
-            >
-              <h2 className="mb-4 text-base font-semibold text-gray-900">Record New Debt</h2>
-              {error && (
-                <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 ring-1 ring-inset ring-red-600/10">{error}</div>
-              )}
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-4">
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Branch</label>
-                  <select
-                    value={form.branchId}
-                    onChange={(e) => setForm((f) => ({ ...f, branchId: e.target.value }))}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                    required
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4 sm:p-6">
+              <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50 px-6 py-4">
+                  <h2 className="text-xl font-bold text-gray-900">Record New Debt</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowForm(false)}
+                    className="rounded-full p-2 text-gray-400 hover:bg-gray-200 hover:text-gray-700 transition-colors"
                   >
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
+                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
                 </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Customer Name</label>
-                  <input
-                    type="text"
-                    value={form.customerName}
-                    onChange={(e) => setForm((f) => ({ ...f, customerName: e.target.value }))}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                    placeholder="e.g. John Doe"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">Total Amount (₱)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    value={form.totalAmount}
-                    onChange={(e) => setForm((f) => ({ ...f, totalAmount: e.target.value }))}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                    Description (optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.description}
-                    onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                    placeholder="e.g. 2 sacks rice"
-                  />
-                </div>
+
+                <form onSubmit={handleCreate} className="p-6">
+                  {error && (
+                    <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 ring-1 ring-inset ring-red-600/10">{error}</div>
+                  )}
+                  <div className="space-y-4">
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-gray-700">Branch</label>
+                      <select
+                        value={form.branchId}
+                        onChange={(e) => setForm((f) => ({ ...f, branchId: e.target.value }))}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                        required
+                      >
+                        {branches.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-gray-700">Customer Name</label>
+                      <input
+                        type="text"
+                        value={form.customerName}
+                        onChange={(e) => setForm((f) => ({ ...f, customerName: e.target.value }))}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                        placeholder="e.g. John Doe"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-gray-700">Total Amount (₱)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        value={form.totalAmount}
+                        onChange={(e) => setForm((f) => ({ ...f, totalAmount: e.target.value }))}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                        Description (optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={form.description}
+                        onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                        placeholder="e.g. 2 sacks rice"
+                      />
+                    </div>
+                  </div>
+                  <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-gray-100">
+                    <button
+                      type="button"
+                      onClick={() => setShowForm(false)}
+                      className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center justify-center rounded-lg bg-green-700 px-5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
+                    >
+                      Save Debt
+                    </button>
+                  </div>
+                </form>
               </div>
-              <div className="mt-6">
-                <button
-                  type="submit"
-                  className="inline-flex items-center justify-center rounded-lg bg-green-700 px-5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
-                >
-                  Save Debt
-                </button>
-              </div>
-            </form>
+            </div>
           )}
 
+          {/* Record Payment Modal */}
           {showPay && (
-            <form
-              onSubmit={handlePay}
-              className="mb-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
-            >
-              <h2 className="mb-4 text-base font-semibold text-gray-900">Record Payment</h2>
-              {error && (
-                <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 ring-1 ring-inset ring-red-600/10">{error}</div>
-              )}
-              <p className="mb-4 text-sm text-gray-600">
-                Payment for <strong className="font-medium text-gray-900">{showPay.customerName}</strong> <br />
-                <span className="text-gray-500">Remaining Balance: <span className="font-medium text-red-600">{formatCurrency(remaining(showPay))}</span></span>
-              </p>
-              <div className="flex flex-col sm:flex-row gap-3 items-center">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={payAmount}
-                  onChange={(e) => setPayAmount(e.target.value)}
-                  placeholder="Payment Amount (₱)"
-                  className="w-full sm:w-48 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                  required
-                />
-                <input
-                  type="text"
-                  value={payNotes}
-                  onChange={(e) => setPayNotes(e.target.value)}
-                  placeholder="Notes (optional)"
-                  className="w-full sm:flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                />
-                <div className="flex w-full sm:w-auto gap-2">
-                  <button
-                    type="submit"
-                    className="inline-flex flex-1 sm:flex-none justify-center items-center rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-green-800"
-                  >
-                    Confirm Payment
-                  </button>
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4 sm:p-6">
+              <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50 px-6 py-4">
+                  <h2 className="text-xl font-bold text-gray-900">Record Payment</h2>
                   <button
                     type="button"
                     onClick={() => {
@@ -306,13 +295,76 @@ function DebtsContent() {
                       setPayNotes("");
                       setError("");
                     }}
-                    className="inline-flex flex-1 sm:flex-none justify-center items-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50"
+                    className="rounded-full p-2 text-gray-400 hover:bg-gray-200 hover:text-gray-700 transition-colors"
                   >
-                    Cancel
+                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
                   </button>
                 </div>
+
+                <form onSubmit={handlePay} className="p-6">
+                  {error && (
+                    <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 ring-1 ring-inset ring-red-600/10">{error}</div>
+                  )}
+                  <div className="mb-6 rounded-lg bg-gray-50 p-4 border border-gray-100">
+                    <p className="text-sm text-gray-600">
+                      Payment for <strong className="font-medium text-gray-900">{showPay.customerName}</strong>
+                    </p>
+                    <p className="text-sm text-gray-500 mt-1">
+                      Remaining Balance: <strong className="font-medium text-red-600">{formatCurrency(remaining(showPay))}</strong>
+                    </p>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-gray-700">Payment Amount (₱)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        value={payAmount}
+                        onChange={(e) => setPayAmount(e.target.value)}
+                        placeholder="e.g. 500"
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-gray-700">Notes (optional)</label>
+                      <input
+                        type="text"
+                        value={payNotes}
+                        onChange={(e) => setPayNotes(e.target.value)}
+                        placeholder="e.g. partial payment"
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-gray-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPay(null);
+                        setPayAmount("");
+                        setPayNotes("");
+                        setError("");
+                      }}
+                      className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center justify-center rounded-lg bg-green-700 px-5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-green-800"
+                    >
+                      Confirm Payment
+                    </button>
+                  </div>
+                </form>
               </div>
-            </form>
+            </div>
           )}
 
           {loading ? (
